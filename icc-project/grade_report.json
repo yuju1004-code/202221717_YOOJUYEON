@@ -1,0 +1,146 @@
+{
+  "student": {
+    "student_id": "202221717",
+    "name": "유주연",
+    "team_members": [],
+    "course": "자동제어 - 2026 봄",
+    "ai_usage": "ChatGPT used for controller tuning suggestions and MATLAB debugging"
+  },
+  "timestamp": "2026-06-24T16:37:10",
+  "quantitative": {
+    "score": 34.328316618306054,
+    "max": 70,
+    "pct": 49.040452311865792
+  },
+  "deductions": {
+    "amount": 0,
+    "reasons": []
+  },
+  "errors": [],
+  "breakdown": [
+    {
+      "sid": "A3",
+      "kpi": "yawRateOvershoot",
+      "value": 3.5636676873340427,
+      "target": 10,
+      "score": 0,
+      "max": 4
+    },
+    {
+      "sid": "A3",
+      "kpi": "yawRateRiseTime",
+      "value": 0.14700000000000002,
+      "target": 0.3,
+      "score": 4,
+      "max": 4
+    },
+    {
+      "sid": "A3",
+      "kpi": "yawRateSettling",
+      "value": 1.8860000000000001,
+      "target": 0.8,
+      "score": 0,
+      "max": 4
+    },
+    {
+      "sid": "A1",
+      "kpi": "sideSlipMax",
+      "value": 2.5641219475050834,
+      "target": 3,
+      "score": 6,
+      "max": 6
+    },
+    {
+      "sid": "A1",
+      "kpi": "LTR_max",
+      "value": 0.74329201576455139,
+      "target": 0.6,
+      "score": 3.805899868628738,
+      "max": 5
+    },
+    {
+      "sid": "A1",
+      "kpi": "lateralDevMax",
+      "value": 2.19869234674024,
+      "target": 0.7,
+      "score": 0,
+      "max": 4
+    },
+    {
+      "sid": "A4",
+      "kpi": "understeerGradient",
+      "value": -2546.5969476181895,
+      "target": 0.003,
+      "score": 0,
+      "max": 5
+    },
+    {
+      "sid": "A4",
+      "kpi": "sideSlipMax",
+      "value": 8.28019859223132,
+      "target": 2,
+      "score": 0,
+      "max": 5
+    },
+    {
+      "sid": "A7",
+      "kpi": "sideSlipMax",
+      "value": 1.4898500946350868,
+      "target": 5,
+      "score": 8,
+      "max": 8
+    },
+    {
+      "sid": "A7",
+      "kpi": "LTR_max",
+      "value": 0.25007839247464142,
+      "target": 0.7,
+      "score": 7,
+      "max": 7
+    },
+    {
+      "sid": "B1",
+      "kpi": "stoppingDistance",
+      "value": 72.2992319914078,
+      "target": 40,
+      "score": 0,
+      "max": 5
+    },
+    {
+      "sid": "B1",
+      "kpi": "absSlipRMS",
+      "value": 0.72950347098814272,
+      "target": 0.1,
+      "score": 0,
+      "max": 5
+    },
+    {
+      "sid": "D1",
+      "kpi": "sideSlipMax",
+      "value": 3.4281926019773081,
+      "target": 4,
+      "score": 4,
+      "max": 4
+    },
+    {
+      "sid": "D1",
+      "kpi": "LTR_max",
+      "value": 0.74327497509680551,
+      "target": 0.6,
+      "score": 1.5224167496773149,
+      "max": 2
+    },
+    {
+      "sid": "D1",
+      "kpi": "lateralDevMax",
+      "value": 2.19869234674024,
+      "target": 1,
+      "score": 0,
+      "max": 2
+    }
+  ],
+  "final_auto": 34.328316618306054,
+  "ctrl_signature": "e9344cd94eb4c148b22afeaa00fc80f7b3f365dc0be63513ee975a6be4c4763e",
+  "matlab_version": "25.2 (R2025b)",
+  "solver_used": "ode45"
+}
