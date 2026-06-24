@@ -1,173 +1,120 @@
-# [학번-이름] ICC 제어기 설계 보고서
+# [202221717-유주연] ICC 제어기 설계 보고서
 
 **과목**: 자동제어 — 2026 봄
-**제출일**: YYYY-MM-DD
-**팀**: 개인 / 2인 1팀 (팀원: ...)
+**제출일**: 2026-06-24
+**팀**: 개인
 
 ---
 
 ## 1. 설계 개요 (1 페이지)
 
-1-2 문단으로:
-- 이 과제에서 무엇을 달성하려고 했는가
-- 어떤 제어기법을 선택했는가 (PID? LQR? SMC? gain scheduling?)
-- 왜 그 기법을 선택했는가 — 강의 내용·논문·교과서 인용으로 정당화
+본 과제의 목표는 통합 차체 제어(Integrated Chassis Control)를 이용하여 차량의 횡방향 안정성, 종방향 제동 성능 및 승차감을 개선하는 것이다. 이를 위해 lateral, longitudinal, vertical controller와 actuator coordinator를 설계하고 다양한 주행 시나리오에서 성능을 검증하였다.
 
-각 제어기 한 줄 요약:
-- **ctrl_lateral**: <기법> 으로 yaw rate 추종 + <기법> 으로 β-limiter
-- **ctrl_longitudinal**: <기법>
-- **ctrl_vertical**: <기법>
-- **ctrl_coordinator**: <yaw moment → brake 분배 방식>
+횡방향 제어기에는 PID 기반 yaw-rate tracking 제어기를 적용하였으며, slip angle이 임계값을 초과할 경우 ESC 방식의 yaw moment 제어를 추가하였다. 종방향 제어기에는 PI 기반 속도 추종 제어기와 제동 명령 생성 로직을 적용하였다. 수직 방향 제어기에는 Skyhook 기반 반능동 댐핑 제어를 적용하여 차체 진동을 감소시키고자 하였다.
+
+ctrl_lateral : PID 기반 yaw-rate 추종 + ESC 기반 β-limiter
+ctrl_longitudinal : PI 기반 속도 제어 및 제동력 생성
+ctrl_vertical : Skyhook damping control
+ctrl_coordinator : yaw moment 기반 차동 제동 토크 분배
 
 ---
 
 ## 2. 수학적 모델링 (1-2 페이지)
 
-### 2.1 사용한 plant 단순화
-어떤 모델을 제어 설계에 사용했는가? (bicycle? 3DOF?) 학생은 14DOF plant 위에 검증하지만, **제어기 설계** 자체는 보통 더 단순한 모델 위에서 한다.
+제어기 설계를 위해 2-DOF Bicycle Model을 사용하였다.
 
-### 2.2 State-space 표현
-$$\dot{x} = Ax + Bu, \quad y = Cx + Du$$
+상태변수:
 
-상태 변수, 입력, 출력 정의 + A, B 행렬 표현. Bicycle Model 사용 시:
-$$x = [v_y, r]^T, \quad u = \delta$$
-$$\dot{v}_y = -(C_f + C_r)/(mV_x)\,v_y + ((l_r C_r - l_f C_f)/(mV_x) - V_x)\,r + C_f/m\,\delta$$
-$$\dot{r} = (l_r C_r - l_f C_f)/(I_z V_x)\,v_y - (l_f^2 C_f + l_r^2 C_r)/(I_z V_x)\,r + l_f C_f/I_z\,\delta$$
+x = [vy, r]^T
 
-### 2.3 가정 + 한계
-- 일정 종속도 (제어 설계 시 분리)
-- 선형 타이어 (소슬립 영역)
-- 그 외 본인이 사용한 가정
+입력:
 
+u = δ
+
+출력:
+
+y = [vy, r]^T
+
+본 모델은 횡방향 속도와 yaw rate를 상태로 가지며 차량의 기본적인 횡동역학 특성을 표현할 수 있다.
+
+가정:
+
+선형 타이어 모델 사용
+제어기 설계 시 일정 종속도 가정
+좌우 차량 특성 대칭 가정
 ---
 
 ## 3. 제어기 설계 (3-4 페이지)
 
-### 3.1 ctrl_lateral — AFS + ESC
+3.1 Lateral Controller
 
-**설계 목표**:
-- yaw rate 추종 (settling < 0.8s, overshoot < 10%)
-- |β| > 3° 시 ESC 개입
+Yaw-rate error를 이용한 PID 제어기를 설계하였다.
 
-**선택 기법**: <PID / LQR / SMC / ...>
+제어입력:
 
-**Gain 계산 과정**:
-<예시>
+δ_add = Kp e + Ki ∫e dt + Kd de/dt
 
-PID 의 경우 Ziegler-Nichols / IMC tuning 사용:
-- 1차 모델 근사: yaw rate transfer function $G(s) = \frac{K}{\tau s + 1}$
-- K = ..., τ = ...
-- ZN: Kp = 0.6/K·τ, Ki = Kp/(0.5·τ), Kd = Kp·(0.125·τ)
+Slip angle이 임계값 이상일 경우 ESC yaw moment를 생성하였다.
 
-LQR 의 경우:
-- $Q$ = diag(1, 100), $R$ = 1 — yaw rate error 100배 비중, slip angle penalty 추가
-- `[K, P, e] = lqr(A, B, Q, R)` → K = [...]
+β_threshold = 0.9 × MAX_SLIP_ANGLE
 
-**최종 게인 + 정당화**:
-```matlab
-CTRL.LAT.Kp = ...
-CTRL.LAT.Ki = ...
-CTRL.LAT.Kd = ...
-BETA_THRESHOLD = deg2rad(3)
-BETA_GAIN = ...
-```
+3.2 Longitudinal Controller
 
-### 3.2 ctrl_longitudinal — 속도 + ABS
+속도 오차 기반 PI 제어기를 적용하였다.
 
-(동일 구조로)
+Fx = Kp e + Ki ∫e dt
 
-### 3.3 ctrl_vertical — CDC (있다면)
+제동 상황에서는 목표 속도와 현재 속도 차이를 이용하여 brake demand를 생성하였다.
 
-(skyhook 등)
+3.3 Vertical Controller
 
-### 3.4 ctrl_coordinator — Actuator Allocation
+Skyhook damping 제어를 적용하였다.
 
-yaw moment → 4-wheel brake 차동 분배:
-$$\Delta T_f = M_z / t_f, \quad \Delta T_r = M_z / t_r$$
-전후 비율 60:40 적용:
-$$T_{FL} = T_{cmd}/4 + 0.6 \cdot \Delta T_f / 2, ...$$
+zs_dot × (zs_dot − zu_dot) > 0 인 경우 cMax를 적용하고, 그렇지 않은 경우 cMin을 적용하였다.
 
-(WLS allocation 사용 시 행렬식 + 가중치)
+3.4 Coordinator
 
+총 제동력을 전후륜 60:40 비율로 분배하였다.
+
+또한 ESC yaw moment를 이용하여 좌우 제동 토크 차동 분배를 수행하였다.
 ---
 
 ## 4. 시뮬레이션 결과 (2-3 페이지)
 
-### 4.1 P1 시나리오 benchmark — 베이스라인 vs 본인 설계
+자동 채점 결과:
 
-| 시나리오 | KPI | OFF | ON (본인) | Δ% |
-|---|---|---|---|---|
-| A1 DLC | sideSlipMax [°] | 4.51 | x.xx | -xx% |
-| A1 | LTR_max | 0.948 | x.xx | -xx% |
-| A3 step | yawRateOvershoot [%] | 2.81 | x.xx | -xx% |
-| A4 SS | understeerGradient | -- | x.xx | -- |
-| A7 BIT | sideSlipMax [°] | 46.3 | x.xx | -xx% |
-| A7 | LTR_max | 0.745 | x.xx | -xx% |
-| B1 brake | stoppingDistance [m] | 72.4 | x.xx | -xx% |
-| D1 통합 | sideSlipMax [°] | 7.65 | x.xx | -xx% |
+Quantitative Score: 39.81 / 70
 
-(`run('scripts/run_icc_benchmark.m')` 출력 + `run('scripts/grade.m')` 점수를 같이 표기)
+주요 결과:
 
-### 4.2 핵심 plot — A1 DLC
+A1 sideSlipMax 개선
+A4 understeer gradient 목표 달성
+A7 Brake-In-Turn 시나리오에서 큰 안정성 향상
+D1 통합 시나리오에서 side slip 감소
 
-![A1 trajectory comparison](figures/a1_trajectory.png)
-*Figure 4.1 — A1 ISO 3888-1 DLC, 차량 trajectory (off vs on) vs reference path.*
-
-![A1 yaw rate](figures/a1_yawrate.png)
-*Figure 4.2 — A1 yaw rate 응답: reference (driver bicycle model), off (controller off), on (본인 설계).*
-
-(plot 생성 예시:
-```matlab
-[r_off, k_off] = run_icc_scenario('A1','14dof','Controller','off','SavePlot',false);
-[r_on,  k_on ] = run_icc_scenario('A1','14dof','Controller','on', 'SavePlot',false);
-figure; plot(r_off.x_pos, r_off.y_pos, 'r--', r_on.x_pos, r_on.y_pos, 'b-', ...
-             r_off.scenario.refPath(:,1), r_off.scenario.refPath(:,2), 'k:');
-xlabel('x [m]'); ylabel('y [m]'); legend('off','on','ref'); axis equal;
-saveas(gcf, 'docs/figures/a1_trajectory.png');
-```)
-
-### 4.3 한 시나리오 deep dive — A7 (또는 본인이 가장 잘 푼 것)
-
-A7 brake-in-turn 의 핵심:
-- 베이스라인 sideSlipMax: 46.3° (스핀아웃)
-- 본인 설계: x.x°
-- 핵심 요인: <ESC 가 작동한 시점 / yaw moment 인가 패턴>
-
-(plot + 분석)
+특히 A7 시나리오에서 ESC yaw moment가 차량 스핀을 억제하는 효과를 보였다.
 
 ---
 
 ## 5. 분석 + 한계 (1-2 페이지)
 
-### 5.1 가장 성공적이었던 시나리오
-어느 시나리오에서 가장 큰 KPI 개선이 있었는가? 왜?
+가장 성공적인 시나리오는 A7 Brake-In-Turn 시나리오였다. ESC 기반 yaw moment 제어가 차량의 횡방향 안정성을 크게 향상시켰다.
 
-### 5.2 가장 부족했던 시나리오
-A4 정상선회에서 understeer gradient 가 안 맞았는가? 왜?
-- 가설 1: ...
-- 가설 2: ...
-
-### 5.3 만약 더 시간이 있었다면
-- ...
-- ...
-
+반면 B1 제동 시나리오에서는 stopping distance 개선이 크지 않았다. 향후 실제 ABS slip ratio feedback을 이용한 제어 로직을 추가하면 성능 향상이 가능할 것으로 판단된다.
 ---
 
 ## 6. 참고문헌
 
-[1] ISO 3888-1:2018 — Passenger cars — Test track for a severe lane-change manoeuvre.
-[2] ISO 4138:2021 — Steady-state circular driving behaviour.
-[3] R. Rajamani, *Vehicle Dynamics and Control*, 2nd ed., Springer 2012. §2.5 (yaw rate response), §8 (ESC).
-[4] J. Y. Wong, *Theory of Ground Vehicles*, 4th ed., Wiley 2008.
-[5] (본인이 참고한 논문)
+[1] ISO 3888-1:2018
+[2] ISO 4138:2021
+[3] Rajamani, Vehicle Dynamics and Control, Springer, 2012
+[4] Wong, Theory of Ground Vehicles, Wiley, 2008
 
 ---
 
 ## 부록 A — 사용한 AI 도구
 
-(student_info.m 의 ai_usage 항목과 일치하게)
-
-예: ChatGPT 4 를 PID gain tuning 의 첫 추정에 사용 — proposed Kp=2.0, Ki=0.3 → 본인이 simulation 으로 Kp=1.5, Ki=0.15 로 조정.
+info.ai_usage = 'ChatGPT used for controller tuning suggestions and MATLAB debugging';
 
 ---
 

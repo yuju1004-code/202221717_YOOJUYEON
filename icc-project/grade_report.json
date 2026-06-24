@@ -6,7 +6,7 @@
     "course": "자동제어 - 2026 봄",
     "ai_usage": "ChatGPT used for controller tuning suggestions and MATLAB debugging"
   },
-  "timestamp": "2026-06-24T16:37:10",
+  "timestamp": "2026-06-24T17:16:47",
   "quantitative": {
     "score": 34.328316618306054,
     "max": 70,
@@ -140,7 +140,7 @@
     }
   ],
   "final_auto": 34.328316618306054,
-  "ctrl_signature": "e9344cd94eb4c148b22afeaa00fc80f7b3f365dc0be63513ee975a6be4c4763e",
+  "ctrl_signature": "a5436269780e6383a3c9761d57f1b3e2356c66f85ebc22af1ca23d50f6457933",
   "matlab_version": "25.2 (R2025b)",
   "solver_used": "ode45"
 }
